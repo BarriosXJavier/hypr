@@ -48,6 +48,7 @@ local exec_once = user_startup_helper.exec_once
 local startup_commands = {
   "swayosd-server",
   "pkexec swayosd-libinput-backend",
+  "nm-applet --indicator",
 }
 
 local function run_startup_commands()

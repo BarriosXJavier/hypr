@@ -163,7 +163,7 @@ debug_echo() {
 resolve_terminal_address() {
   local addr
   addr=$(get_terminal_address)
-  if [ -n "$addr" ] && window_exists "$addr"; then
+  if [ -n "$addr" ] && is_dropdown_terminal "$addr"; then
     echo "$addr"
     return 0
   fi
@@ -496,6 +496,16 @@ window_exists() {
   fi
 }
 
+# An address alone is not sufficient: Hyprland addresses can become stale or
+# be reused after a window closes.  Always verify the identity before applying
+# dropdown actions to a stored address.
+is_dropdown_terminal() {
+  local addr="$1"
+  hyprctl clients -j 2>/dev/null | jq -e --arg ADDR "$addr" --arg CLASS "$DROPDOWN_KITTY_CLASS" \
+    'any(.[]; .address == $ADDR and ((.class == $CLASS) or (.initialClass == $CLASS)))' \
+    >/dev/null 2>&1
+}
+
 
 window_workspace_name() {
   local addr="$1"
@@ -742,9 +752,10 @@ spawn_terminal() {
 
   debug_echo "Target position: ${target_x},${target_y}, size: ${width}x${height}"
 
-  # Get window count before spawning
+  # Snapshot existing addresses before spawning.  Do not use a client-count
+  # increase as a fallback: another app can open during Kitty startup and be
+  # mistaken for the dropdown terminal.
   local windows_before=$(hyprctl clients -j)
-  local count_before=$(echo "$windows_before" | jq 'length')
 
   # Launch terminal with pre-applied workspace/geometry hints to avoid visible zigzag.
   local launch_cmd="[workspace $SPECIAL_WS silent;float;size $width $height;move $target_x $target_y] $TERMINAL_CMD"
@@ -760,21 +771,14 @@ spawn_terminal() {
     local windows_after=$(hyprctl clients -j)
     local recovered
     recovered=$(echo "$windows_after" | jq -r --arg CLASS "$DROPDOWN_KITTY_CLASS" \
-      '.[] | select((.class == $CLASS) or (.initialClass == $CLASS)) | .address' | head -1)
+      --argjson BEFORE "$(echo "$windows_before" | jq '[.[].address]')" \
+      '.[]
+       | select((.class == $CLASS) or (.initialClass == $CLASS))
+       | select((.address as $addr | $BEFORE | index($addr)) | not)
+       | .address' | head -1)
     if [ -n "$recovered" ] && [ "$recovered" != "null" ]; then
       new_addr="$recovered"
       break
-    fi
-
-    local count_after=$(echo "$windows_after" | jq 'length')
-    if [ "$count_after" -gt "$count_before" ]; then
-      new_addr=$(comm -13 \
-        <(echo "$windows_before" | jq -r '.[].address' | sort) \
-        <(echo "$windows_after" | jq -r '.[].address' | sort) |
-        head -1)
-      if [ -n "$new_addr" ] && [ "$new_addr" != "null" ]; then
-        break
-      fi
     fi
     sleep 0.1
   done

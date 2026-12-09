@@ -55,19 +55,19 @@ apply_window_rule({
   name = "special-default-identity",
   match = { workspace = "special" },
   border_color = "rgba(8db4ffff)",
-  border_size = 4,
+  border_size = 2,
 })
 apply_window_rule({
   name = "special-secondary-identity",
   match = { workspace = "special:secondary" },
   border_color = "rgba(6cb6ffff)",
-  border_size = 4,
+  border_size = 2,
 })
 apply_window_rule({
   name = "special-tertiary-identity",
   match = { workspace = "special:tertiary" },
   border_color = "rgba(ffb86cff)",
-  border_size = 4,
+  border_size = 2,
 })
 
 -- Converted from WindowRules.conf
